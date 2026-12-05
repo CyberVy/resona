@@ -261,7 +261,7 @@ function LaunchAnimation({ className, on_finish }: LaunchAnimationProps) {
         <div
             ref={attach_launch_timer}
             className={join_classes(
-                "resona-launch-overlay fixed inset-0 z-50 flex items-center justify-center bg-white dark:bg-black text-black dark:text-white overflow-hidden cursor-default",
+                "resona-launch-overlay fixed inset-0 z-50 flex items-center justify-center bg-white dark:bg-black text-black dark:text-white overflow-hidden",
                 className
             )}
         >
