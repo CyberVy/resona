@@ -167,6 +167,7 @@ The client-side persistence layer (`LocalForage` / IndexedDB) adheres to a stric
 
 - **Zero-Effect Policy in Blocks (Enforced by Oxlint)**: `frontend/blocks/` must be 100% zero-effect (no `useEffect` or `useLayoutEffect`). Derive state during render, coordinate domain state via Controllers (`useSyncExternalStore`), dispatch user actions in event callbacks, or use Callback Refs and reusable primitives from `frontend/components/` for DOM interactions.
 - **Emoji Prohibition (Enforced by Oxlint)**: Do not use emojis in any UI text or icons.
+- **Self-Expressive UI & Concise Copy**: The UI must express itself through layout, icons, and state rather than explanatory text. Keep copy as short as possible; do not over-describe, add instructional filler, or restate what the interface already makes evident.
 - **Color Restrictions (AI Only)**: AI-authored UI changes may use only black, white, gray, and their alpha variants. Do not introduce chromatic colors or alter existing human-authored colors unless explicitly requested.
 - **Animation Performance (CPU)**:
     - **High-Frequency & Looping Animations**: Continuous, high-frequency, or infinite animations (e.g., playback indicators, spectrum bounces, pulsing effects, spinners) MUST strictly use composited, hardware-accelerated properties (`transform`, `opacity`) to prevent CPU layout reflow and repaint thrashing.
