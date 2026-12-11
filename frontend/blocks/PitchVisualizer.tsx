@@ -8,6 +8,10 @@ export function PitchVisualizer() {
         is_listening,
         is_monitor_enabled,
         monitor_volume,
+        reverb_mix,
+        eq_low_db,
+        eq_mid_db,
+        eq_high_db,
         selected_device_id,
         audio_input_devices,
         channel_mode,
@@ -294,6 +298,85 @@ export function PitchVisualizer() {
                         className="w-16 sm:w-24 accent-ui-fill-solid h-1 bg-ui-fill-active rounded cursor-pointer"
                         title="Ear return volume"
                     />
+                </div>
+
+                <div
+                    className={`flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 ${
+                        is_monitor_enabled ? "opacity-100" : "opacity-40"
+                    }`}
+                >
+                    <div className="flex items-center gap-1.5 text-ui-label-secondary">
+                        <Text variant="footnote" tone="inherit">
+                            Reverb
+                        </Text>
+                        <Text variant="footnote" tone="inherit" mono align="right" className="w-9">
+                            {Math.round(reverb_mix * 100)}%
+                        </Text>
+                        <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={1}
+                            value={Math.round(reverb_mix * 100)}
+                            onChange={(e) => pitch_controller.set_reverb_mix(Number(e.target.value) / 100)}
+                            className="w-16 sm:w-24 accent-ui-fill-solid h-1 bg-ui-fill-active rounded cursor-pointer"
+                            title="Reverb"
+                        />
+                    </div>
+                    <div className="flex items-center gap-1.5 text-ui-label-secondary">
+                        <Text variant="footnote" tone="inherit">
+                            Low
+                        </Text>
+                        <Text variant="footnote" tone="inherit" mono align="right" className="w-14">
+                            {eq_low_db > 0 ? `+${eq_low_db}` : eq_low_db} dB
+                        </Text>
+                        <input
+                            type="range"
+                            min={-12}
+                            max={6}
+                            step={1}
+                            value={eq_low_db}
+                            onChange={(e) => pitch_controller.set_eq_gain("low", Number(e.target.value))}
+                            className="w-16 sm:w-24 accent-ui-fill-solid h-1 bg-ui-fill-active rounded cursor-pointer"
+                            title="Low"
+                        />
+                    </div>
+                    <div className="flex items-center gap-1.5 text-ui-label-secondary">
+                        <Text variant="footnote" tone="inherit">
+                            Mid
+                        </Text>
+                        <Text variant="footnote" tone="inherit" mono align="right" className="w-14">
+                            {eq_mid_db > 0 ? `+${eq_mid_db}` : eq_mid_db} dB
+                        </Text>
+                        <input
+                            type="range"
+                            min={-12}
+                            max={12}
+                            step={1}
+                            value={eq_mid_db}
+                            onChange={(e) => pitch_controller.set_eq_gain("mid", Number(e.target.value))}
+                            className="w-16 sm:w-24 accent-ui-fill-solid h-1 bg-ui-fill-active rounded cursor-pointer"
+                            title="Mid"
+                        />
+                    </div>
+                    <div className="flex items-center gap-1.5 text-ui-label-secondary">
+                        <Text variant="footnote" tone="inherit">
+                            High
+                        </Text>
+                        <Text variant="footnote" tone="inherit" mono align="right" className="w-14">
+                            {eq_high_db > 0 ? `+${eq_high_db}` : eq_high_db} dB
+                        </Text>
+                        <input
+                            type="range"
+                            min={-12}
+                            max={12}
+                            step={1}
+                            value={eq_high_db}
+                            onChange={(e) => pitch_controller.set_eq_gain("high", Number(e.target.value))}
+                            className="w-16 sm:w-24 accent-ui-fill-solid h-1 bg-ui-fill-active rounded cursor-pointer"
+                            title="High"
+                        />
+                    </div>
                 </div>
             </div>
 

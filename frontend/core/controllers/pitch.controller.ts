@@ -13,10 +13,20 @@ export interface AudioInputDevice {
 
 export type ChannelMode = "mono" | "stereo" | "left" | "right"
 
+export type EqBand = "low" | "mid" | "high"
+
+// Impulse response is energy-normalized to convolution gain 1, so this is the
+// wet amplitude at mix = 1. Dry gain is sqrt(1 - wet^2), which ducks about 1 dB.
+const REVERB_WET_COEFFICIENT = 0.45
+
 export interface PitchSnapshot {
     is_listening: boolean
     is_monitor_enabled: boolean
     monitor_volume: number
+    reverb_mix: number
+    eq_low_db: number
+    eq_mid_db: number
+    eq_high_db: number
     selected_device_id: string | null
     audio_input_devices: AudioInputDevice[]
     channel_mode: ChannelMode
@@ -31,6 +41,10 @@ export class PitchController extends EventTarget {
     private is_listening = false
     private is_monitor_enabled = false
     private monitor_volume = 0.8
+    private reverb_mix = 0.2
+    private eq_low_db = 0
+    private eq_mid_db = 0
+    private eq_high_db = 0
     private selected_device_id: string | null = null
     private audio_input_devices: AudioInputDevice[] = []
     private channel_mode: ChannelMode = "mono"
@@ -47,6 +61,14 @@ export class PitchController extends EventTarget {
     private media_stream: MediaStream | null = null
     private analyser: AnalyserNode | null = null
     private monitor_gain_node: GainNode | null = null
+    private limiter_node: DynamicsCompressorNode | null = null
+    private highpass_filter: BiquadFilterNode | null = null
+    private eq_low_filter: BiquadFilterNode | null = null
+    private eq_mid_filter: BiquadFilterNode | null = null
+    private eq_high_filter: BiquadFilterNode | null = null
+    private dry_gain_node: GainNode | null = null
+    private convolver_node: ConvolverNode | null = null
+    private wet_gain_node: GainNode | null = null
     private channel_splitter: ChannelSplitterNode | null = null
     private channel_merger: ChannelMergerNode | null = null
     private animation_frame_id: number | null = null
@@ -82,6 +104,34 @@ export class PitchController extends EventTarget {
             if (saved_mode === "mono" || saved_mode === "stereo" || saved_mode === "left" || saved_mode === "right") {
                 this.channel_mode = saved_mode
             }
+            const saved_reverb = localStorage.getItem("resona_reverb_mix")
+            if (saved_reverb !== null) {
+                const parsed = parseFloat(saved_reverb)
+                if (!isNaN(parsed) && parsed >= 0 && parsed <= 1) {
+                    this.reverb_mix = parsed
+                }
+            }
+            const saved_eq_low = localStorage.getItem("resona_eq_low_db")
+            if (saved_eq_low !== null) {
+                const parsed = parseFloat(saved_eq_low)
+                if (!isNaN(parsed) && parsed >= -12 && parsed <= 6) {
+                    this.eq_low_db = Math.round(parsed)
+                }
+            }
+            const saved_eq_mid = localStorage.getItem("resona_eq_mid_db")
+            if (saved_eq_mid !== null) {
+                const parsed = parseFloat(saved_eq_mid)
+                if (!isNaN(parsed) && parsed >= -12 && parsed <= 12) {
+                    this.eq_mid_db = Math.round(parsed)
+                }
+            }
+            const saved_eq_high = localStorage.getItem("resona_eq_high_db")
+            if (saved_eq_high !== null) {
+                const parsed = parseFloat(saved_eq_high)
+                if (!isNaN(parsed) && parsed >= -12 && parsed <= 12) {
+                    this.eq_high_db = Math.round(parsed)
+                }
+            }
         } catch {
             // ignore localStorage error in restricted or SSR environments
         }
@@ -101,6 +151,10 @@ export class PitchController extends EventTarget {
                 is_listening: this.is_listening,
                 is_monitor_enabled: this.is_monitor_enabled,
                 monitor_volume: this.monitor_volume,
+                reverb_mix: this.reverb_mix,
+                eq_low_db: this.eq_low_db,
+                eq_mid_db: this.eq_mid_db,
+                eq_high_db: this.eq_high_db,
                 selected_device_id: this.selected_device_id,
                 audio_input_devices: this.audio_input_devices,
                 channel_mode: this.channel_mode,
@@ -200,7 +254,7 @@ export class PitchController extends EventTarget {
                 autoGainControl: false
             }
 
-            if (this.selected_device_id && this.selected_device_id !== "default") {
+            if (this.selected_device_id) {
                 audio_constraints.deviceId = { exact: this.selected_device_id }
             }
 
@@ -210,7 +264,7 @@ export class PitchController extends EventTarget {
                     audio: audio_constraints
                 })
             } catch (err) {
-                if (this.selected_device_id && this.selected_device_id !== "default") {
+                if (this.selected_device_id) {
                     console.warn("[PitchController] Selected device unavailable, falling back to default:", err)
                     this.selected_device_id = null
                     stream = await navigator.mediaDevices.getUserMedia({
@@ -254,19 +308,74 @@ export class PitchController extends EventTarget {
             this.channel_merger = merger
             this.apply_channel_routing()
 
-            // Setup ear return (audio monitor) routing
+            // Monitor-only chain. Analyser stays on the dry merger, ahead of EQ and reverb.
+            const highpass = ctx.createBiquadFilter()
+            highpass.type = "highpass"
+            highpass.frequency.value = 80
+            highpass.Q.value = 0.707
+
+            const eq_low = ctx.createBiquadFilter()
+            eq_low.type = "lowshelf"
+            eq_low.frequency.value = 200
+            eq_low.gain.value = this.eq_low_db
+
+            const eq_mid = ctx.createBiquadFilter()
+            eq_mid.type = "peaking"
+            eq_mid.frequency.value = 2500
+            eq_mid.Q.value = 0.9
+            eq_mid.gain.value = this.eq_mid_db
+
+            const eq_high = ctx.createBiquadFilter()
+            eq_high.type = "highshelf"
+            eq_high.frequency.value = 8000
+            eq_high.gain.value = this.eq_high_db
+
+            const dry_gain = ctx.createGain()
+            dry_gain.gain.value = this.reverb_dry_gain()
+
+            const convolver = ctx.createConvolver()
+            convolver.normalize = false
+            convolver.buffer = this.create_reverb_impulse(ctx)
+
+            const wet_gain = ctx.createGain()
+            wet_gain.gain.value = this.reverb_wet_gain()
+
             const monitor_gain = ctx.createGain()
             monitor_gain.gain.value = this.is_monitor_enabled ? this.monitor_volume : 0
-            merger.connect(monitor_gain)
-            monitor_gain.connect(ctx.destination)
 
-            // Feed routed vocal signal to analyser for robust pitch detection
+            const limiter = ctx.createDynamicsCompressor()
+            limiter.threshold.value = -3
+            limiter.knee.value = 0
+            limiter.ratio.value = 20
+            limiter.attack.value = 0.003
+            limiter.release.value = 0.1
+
+            merger.connect(highpass)
+            highpass.connect(eq_low)
+            eq_low.connect(eq_mid)
+            eq_mid.connect(eq_high)
+            eq_high.connect(dry_gain)
+            eq_high.connect(convolver)
+            dry_gain.connect(monitor_gain)
+            convolver.connect(wet_gain)
+            wet_gain.connect(monitor_gain)
+            monitor_gain.connect(limiter)
+            limiter.connect(ctx.destination)
+
             merger.connect(analyser)
 
             this.audio_context = ctx
             this.media_stream = stream
             this.analyser = analyser
             this.monitor_gain_node = monitor_gain
+            this.limiter_node = limiter
+            this.highpass_filter = highpass
+            this.eq_low_filter = eq_low
+            this.eq_mid_filter = eq_mid
+            this.eq_high_filter = eq_high
+            this.dry_gain_node = dry_gain
+            this.convolver_node = convolver
+            this.wet_gain_node = wet_gain
             this.is_listening = true
             this.pitch_history = []
             this.buffer = new Float32Array(analyser.fftSize)
@@ -321,6 +430,58 @@ export class PitchController extends EventTarget {
         this.notify_change()
     }
 
+    public set_reverb_mix = (mix: number): void => {
+        const clamped = Math.max(0, Math.min(1, Math.round(mix * 100) / 100))
+        this.reverb_mix = clamped
+        try {
+            localStorage.setItem("resona_reverb_mix", clamped.toString())
+        } catch {
+            // ignore
+        }
+        if (this.audio_context) {
+            const now = this.audio_context.currentTime
+            if (this.wet_gain_node) {
+                this.wet_gain_node.gain.setTargetAtTime(this.reverb_wet_gain(), now, 0.015)
+            }
+            if (this.dry_gain_node) {
+                this.dry_gain_node.gain.setTargetAtTime(this.reverb_dry_gain(), now, 0.015)
+            }
+        }
+        this.notify_change()
+    }
+
+    public set_eq_gain = (band: EqBand, db: number): void => {
+        const max_db = band === "low" ? 6 : 12
+        const clamped = Math.max(-12, Math.min(max_db, Math.round(db)))
+
+        let storage_key: string
+        let filter: BiquadFilterNode | null
+        if (band === "low") {
+            this.eq_low_db = clamped
+            storage_key = "resona_eq_low_db"
+            filter = this.eq_low_filter
+        } else if (band === "mid") {
+            this.eq_mid_db = clamped
+            storage_key = "resona_eq_mid_db"
+            filter = this.eq_mid_filter
+        } else {
+            this.eq_high_db = clamped
+            storage_key = "resona_eq_high_db"
+            filter = this.eq_high_filter
+        }
+
+        try {
+            localStorage.setItem(storage_key, clamped.toString())
+        } catch {
+            // ignore
+        }
+
+        if (filter && this.audio_context) {
+            filter.gain.setTargetAtTime(clamped, this.audio_context.currentTime, 0.015)
+        }
+        this.notify_change()
+    }
+
     public set_channel_mode = (mode: ChannelMode): void => {
         if (this.channel_mode === mode) {
             return
@@ -333,6 +494,37 @@ export class PitchController extends EventTarget {
         }
         this.apply_channel_routing()
         this.notify_change()
+    }
+
+    private reverb_wet_gain(): number {
+        return this.reverb_mix * REVERB_WET_COEFFICIENT
+    }
+
+    private reverb_dry_gain(): number {
+        const wet = this.reverb_wet_gain()
+        return Math.sqrt(1 - wet * wet)
+    }
+
+    private create_reverb_impulse(ctx: AudioContext): AudioBuffer {
+        const length = Math.floor(ctx.sampleRate * 1.4)
+        const impulse = ctx.createBuffer(2, length, ctx.sampleRate)
+        for (let channel = 0; channel < 2; channel++) {
+            const channel_data = impulse.getChannelData(channel)
+            let sum_of_squares = 0
+            for (let i = 0; i < length; i++) {
+                const sample = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3.2)
+                channel_data[i] = sample
+                sum_of_squares += sample * sample
+            }
+            const convolution_gain = Math.sqrt(sum_of_squares)
+            if (convolution_gain > 0) {
+                const scale = 1 / convolution_gain
+                for (let i = 0; i < length; i++) {
+                    channel_data[i] *= scale
+                }
+            }
+        }
+        return impulse
     }
 
     private apply_channel_routing = (): void => {
@@ -400,9 +592,49 @@ export class PitchController extends EventTarget {
             this.channel_merger = null
         }
 
+        if (this.highpass_filter) {
+            this.highpass_filter.disconnect()
+            this.highpass_filter = null
+        }
+
+        if (this.eq_low_filter) {
+            this.eq_low_filter.disconnect()
+            this.eq_low_filter = null
+        }
+
+        if (this.eq_mid_filter) {
+            this.eq_mid_filter.disconnect()
+            this.eq_mid_filter = null
+        }
+
+        if (this.eq_high_filter) {
+            this.eq_high_filter.disconnect()
+            this.eq_high_filter = null
+        }
+
+        if (this.dry_gain_node) {
+            this.dry_gain_node.disconnect()
+            this.dry_gain_node = null
+        }
+
+        if (this.convolver_node) {
+            this.convolver_node.disconnect()
+            this.convolver_node = null
+        }
+
+        if (this.wet_gain_node) {
+            this.wet_gain_node.disconnect()
+            this.wet_gain_node = null
+        }
+
         if (this.monitor_gain_node) {
             this.monitor_gain_node.disconnect()
             this.monitor_gain_node = null
+        }
+
+        if (this.limiter_node) {
+            this.limiter_node.disconnect()
+            this.limiter_node = null
         }
 
         if (this.audio_context) {
