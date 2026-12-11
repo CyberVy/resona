@@ -1,3 +1,4 @@
+export * from "./AudioMixerControls"
 export * from "./PitchVisualizer"
 export * from "./PitchView"
 export * from "./LyricsView"

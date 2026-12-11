@@ -1,14 +1,16 @@
-import { LoaderCircle, Music } from "lucide-react"
+import { Music } from "lucide-react"
 import { useCallback } from "react"
-import { EmptyState, SectionHeader, Text } from "@/components"
-import { useKaraokeState } from "@/core/controllers"
-import { SongSearchAndControls } from "./SongSearchAndControls"
+import { EmptyState } from "@/components"
+import { karaoke_controller, useKaraokeState } from "@/core/controllers"
+import { NowPlayingHeader, SingTransportDeck, SongSearchAndControls } from "./SongSearchAndControls"
+
+const LYRICS_FADE_MASK = "linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%)"
 
 export function LyricsList() {
-    const { lyrics, current_time, status } = useKaraokeState()
+    const { lyrics, current_time } = useKaraokeState()
     const lyrics_batch_id = get_lyrics_batch_id(lyrics)
 
-    // Find current active index
+    // Find current active line index
     let active_index = -1
     for (let i = 0; i < lyrics.length; i++) {
         const line = lyrics[i]
@@ -21,8 +23,8 @@ export function LyricsList() {
         }
     }
 
-    // Scroll active lyric to center of view
-    const attach_active_line = useCallback((node: HTMLDivElement | null) => {
+    // Scroll active lyric smoothly into center of stage
+    const attach_active_line = useCallback((node: HTMLButtonElement | null) => {
         if (node) {
             node.scrollIntoView({
                 behavior: "smooth",
@@ -66,29 +68,13 @@ export function LyricsList() {
         }
     }, [])
 
-    if (status === "loading") {
-        return (
-            <EmptyState
-                size="inline"
-                icon={<LoaderCircle className="size-5 animate-spin" />}
-                title="Loading audio and lyrics..."
-                glow
-                className="flex-1 min-h-75"
-            />
-        )
-    }
-
     if (lyrics.length === 0) {
         return (
             <EmptyState
                 size="inline"
-                icon={<Music className="size-5" />}
-                title={
-                    status === "ready"
-                        ? "No synchronized lyrics provided for this track"
-                        : "Load the demo track or upload local files to begin"
-                }
-                className="flex-1 min-h-75"
+                icon={<Music className="size-6" />}
+                title="No Synchronized Lyrics"
+                className="flex-1 min-h-72"
             />
         )
     }
@@ -96,28 +82,32 @@ export function LyricsList() {
     return (
         <div
             ref={attach_container}
-            className="flex-1 min-h-75 max-h-105 overflow-y-auto px-4 py-8 flex flex-col items-center gap-6 scrollbar-none"
+            style={{
+                maskImage: LYRICS_FADE_MASK,
+                WebkitMaskImage: LYRICS_FADE_MASK
+            }}
+            className="flex-1 min-h-[38vh] max-h-[54vh] overflow-y-auto px-2 py-20 flex flex-col gap-5 no-scrollbar"
         >
             {lyrics.map((line, idx) => {
                 const is_active = idx === active_index
+                const is_past = active_index !== -1 && idx < active_index
                 return (
-                    <Text
-                        as="div"
+                    <button
                         key={`${lyrics_batch_id}-${line.start}-${idx}`}
                         ref={is_active ? attach_active_line : null}
+                        type="button"
                         data-active-lyric={is_active ? "true" : undefined}
-                        variant="headline"
-                        weight={is_active ? "bold" : "normal"}
-                        tone="inherit"
-                        align="center"
-                        className={`transition-all duration-300 max-w-lg ${
+                        onClick={() => karaoke_controller.seek(line.start)}
+                        className={`text-left text-[26px] sm:text-[32px] leading-[1.22] font-bold tracking-tight origin-left cursor-pointer transition-[opacity,transform] duration-300 ease-out select-none ${
                             is_active
-                                ? "text-xl text-ui-label-strong scale-105"
-                                : "text-ui-label-tertiary hover:text-ui-label-secondary"
+                                ? "text-ui-label-strong opacity-100 scale-100"
+                                : is_past
+                                  ? "text-ui-label-strong opacity-20 hover:opacity-55 scale-[0.96]"
+                                  : "text-ui-label-strong opacity-32 hover:opacity-65 scale-[0.96]"
                         }`}
                     >
                         {line.text}
-                    </Text>
+                    </button>
                 )
             })}
         </div>
@@ -137,18 +127,21 @@ function get_lyrics_batch_id(lyrics: object): number {
 }
 
 export function LyricsView() {
-    return (
-        <div className="flex flex-col gap-5 w-full px-4">
-            {/* Audio Extractor & Player Controls */}
-            <section>
-                <SongSearchAndControls />
-            </section>
+    const { status } = useKaraokeState()
 
-            {/* Synchronized Lyrics Container */}
-            <section className="bg-ui-fill-subtle border border-ui-border rounded-xl overflow-hidden flex flex-col">
-                <SectionHeader title="Synchronized Lyrics" className="px-4 py-2.5 border-b border-ui-separator" />
-                <LyricsList />
-            </section>
+    if (status !== "ready") {
+        return (
+            <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-32">
+                <SongSearchAndControls />
+            </div>
+        )
+    }
+
+    return (
+        <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-28 min-h-[calc(100vh-env(safe-area-inset-top))] flex flex-col justify-between gap-4">
+            <NowPlayingHeader />
+            <LyricsList />
+            <SingTransportDeck />
         </div>
     )
 }

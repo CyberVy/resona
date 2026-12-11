@@ -1,27 +1,37 @@
-import { Mic, MicOff, Headphones, Volume, VolumeX, ChevronDown, Check } from "lucide-react"
+import { Headphones, Mic, MicOff } from "lucide-react"
 import { useCallback } from "react"
-import { Badge, Button, Select, Text } from "@/components"
-import { usePitchState, pitch_controller } from "@/core/controllers"
-import type { ChannelMode } from "@/core/controllers"
-export function PitchVisualizer() {
-    const {
-        is_listening,
-        is_monitor_enabled,
-        monitor_volume,
-        reverb_mix,
-        eq_low_db,
-        eq_mid_db,
-        eq_high_db,
-        selected_device_id,
-        audio_input_devices,
-        channel_mode,
-        current_pitch,
-        current_note,
-        current_cents,
-        error_message
-    } = usePitchState()
+import { Button, Text } from "@/components"
+import { pitch_controller, usePitchState } from "@/core/controllers"
 
-    // Direct 60 FPS Canvas rendering loop independent of React renders
+const MIN_MIDI = 36 // C2
+const MAX_MIDI = 81 // A5
+const HISTORY_WINDOW = 120
+const REFERENCE_NOTES = [
+    { midi: 72, label: "C5" },
+    { midi: 67, label: "G4" },
+    { midi: 60, label: "C4" },
+    { midi: 55, label: "G3" },
+    { midi: 48, label: "C3" }
+] as const
+
+const CENTS_TICKS = Array.from({ length: 21 }, (_, idx) => idx - 10)
+
+function split_note_parts(full_name: string | null): { letter: string; octave: string } {
+    if (!full_name) {
+        return { letter: "—", octave: "" }
+    }
+    const match = full_name.match(/^([A-G]#?)(-?\d+)$/)
+    if (!match) {
+        return { letter: full_name, octave: "" }
+    }
+    return { letter: match[1], octave: match[2] }
+}
+
+export function PitchVisualizer() {
+    const { is_listening, is_monitor_enabled, current_pitch, current_note, current_cents, error_message } =
+        usePitchState()
+
+    // Direct 60 FPS high-DPI Canvas rendering loop independent of React renders
     const attach_canvas = useCallback((canvas: HTMLCanvasElement | null) => {
         if (!canvas) {
             return
@@ -32,91 +42,145 @@ export function PitchVisualizer() {
             return
         }
 
-        let canvas_line_color = getComputedStyle(canvas).color
+        let ink_color = getComputedStyle(canvas).color
         const dark_mode_media_query = window.matchMedia("(prefers-color-scheme: dark)")
         const handle_color_scheme_change = () => {
-            canvas_line_color = getComputedStyle(canvas).color
+            ink_color = getComputedStyle(canvas).color
         }
         dark_mode_media_query.addEventListener("change", handle_color_scheme_change)
 
-        let anim_id: number
+        let css_width = canvas.clientWidth || 600
+        let css_height = canvas.clientHeight || 160
+
+        const sync_canvas_size = () => {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2)
+            css_width = canvas.clientWidth || 600
+            css_height = canvas.clientHeight || 160
+            const next_w = Math.round(css_width * dpr)
+            const next_h = Math.round(css_height * dpr)
+            if (canvas.width !== next_w || canvas.height !== next_h) {
+                canvas.width = next_w
+                canvas.height = next_h
+            }
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        }
+
+        sync_canvas_size()
+
+        const resize_observer =
+            typeof ResizeObserver !== "undefined"
+                ? new ResizeObserver(() => {
+                      sync_canvas_size()
+                  })
+                : null
+        resize_observer?.observe(canvas)
+
+        let anim_id = 0
+
+        const midi_to_y = (midi: number): number => {
+            const normalized = 1 - Math.max(0, Math.min(1, (midi - MIN_MIDI) / (MAX_MIDI - MIN_MIDI)))
+            return 16 + normalized * (css_height - 32)
+        }
 
         const render = () => {
-            const width = canvas.width
-            const height = canvas.height
+            ctx.clearRect(0, 0, css_width, css_height)
 
-            // Clear canvas; the parent element provides the theme-aware background.
-            ctx.clearRect(0, 0, width, height)
-
-            // Draw fixed horizontal pitch grid lines
-            ctx.strokeStyle = canvas_line_color
-            ctx.globalAlpha = 0.08
+            // Reference pitch lines & delicate note labels
+            ctx.font = "500 10px ui-monospace, SFMono-Regular, Menlo, monospace"
+            ctx.textBaseline = "middle"
+            ctx.strokeStyle = ink_color
+            ctx.fillStyle = ink_color
             ctx.lineWidth = 1
-            for (let y = 16; y < height; y += 24) {
+
+            for (const ref_note of REFERENCE_NOTES) {
+                const y = Math.round(midi_to_y(ref_note.midi)) + 0.5
+                ctx.globalAlpha = 0.07
                 ctx.beginPath()
-                ctx.moveTo(0, y)
-                ctx.lineTo(width, y)
+                ctx.moveTo(32, y)
+                ctx.lineTo(css_width - 12, y)
                 ctx.stroke()
+
+                ctx.globalAlpha = 0.3
+                ctx.fillText(ref_note.label, 10, y)
             }
-            ctx.globalAlpha = 0.85
 
             const history = pitch_controller.get_pitch_history()
             if (history.length >= 2) {
-                // Map pitch Hz (65Hz - 880Hz) to Y axis
-                const min_midi = 36 // C2
-                const max_midi = 81 // A5
+                const plot_left = 36
+                const plot_width = Math.max(40, css_width - plot_left - 14)
+                const step_x = plot_width / HISTORY_WINDOW
+                const start_idx = Math.max(0, history.length - HISTORY_WINDOW)
 
-                ctx.strokeStyle = canvas_line_color
-                ctx.lineWidth = 2.5
+                const points: Array<{ x: number; y: number }> = []
+                for (let i = start_idx; i < history.length; i++) {
+                    const pt = history[i]
+                    const x = plot_left + (i - start_idx) * step_x
+                    const midi = 69 + 12 * Math.log2(pt.pitch_hz / 440)
+                    points.push({ x, y: midi_to_y(midi) })
+                }
+
+                // Subtle vertical gradient fill under pitch contour
+                const gradient = ctx.createLinearGradient(0, 12, 0, css_height)
+                gradient.addColorStop(0, ink_color)
+                gradient.addColorStop(1, "transparent")
+
+                ctx.beginPath()
+                ctx.moveTo(points[0].x, css_height)
+                ctx.lineTo(points[0].x, points[0].y)
+                for (let i = 1; i < points.length; i++) {
+                    const prev = points[i - 1]
+                    const curr = points[i]
+                    const mid_x = (prev.x + curr.x) / 2
+                    const mid_y = (prev.y + curr.y) / 2
+                    ctx.quadraticCurveTo(prev.x, prev.y, mid_x, mid_y)
+                }
+                const last = points[points.length - 1]
+                ctx.lineTo(last.x, last.y)
+                ctx.lineTo(last.x, css_height)
+                ctx.closePath()
+                ctx.fillStyle = gradient
+                ctx.globalAlpha = 0.08
+                ctx.fill()
+
+                // Crisp smoothed pitch line
+                ctx.strokeStyle = ink_color
+                ctx.globalAlpha = 0.9
+                ctx.lineWidth = 2.25
                 ctx.lineJoin = "round"
                 ctx.lineCap = "round"
                 ctx.beginPath()
-
-                const step_x = width / 120
-                const start_idx = Math.max(0, history.length - 120)
-
-                let is_first = true
-                for (let i = start_idx; i < history.length; i++) {
-                    const pt = history[i]
-                    const x = (i - start_idx) * step_x
-
-                    const midi = 69 + 12 * Math.log2(pt.pitch_hz / 440)
-                    const normalized_y = 1 - Math.max(0, Math.min(1, (midi - min_midi) / (max_midi - min_midi)))
-                    const y = 14 + normalized_y * (height - 28)
-
-                    if (is_first) {
-                        ctx.moveTo(x, y)
-                        is_first = false
-                    } else {
-                        ctx.lineTo(x, y)
-                    }
+                ctx.moveTo(points[0].x, points[0].y)
+                for (let i = 1; i < points.length; i++) {
+                    const prev = points[i - 1]
+                    const curr = points[i]
+                    const mid_x = (prev.x + curr.x) / 2
+                    const mid_y = (prev.y + curr.y) / 2
+                    ctx.quadraticCurveTo(prev.x, prev.y, mid_x, mid_y)
                 }
+                ctx.lineTo(last.x, last.y)
                 ctx.stroke()
 
-                // Draw leading cursor dot
-                const last_pt = history[history.length - 1]
-                if (last_pt) {
-                    const x = (history.length - 1 - start_idx) * step_x
-                    const midi = 69 + 12 * Math.log2(last_pt.pitch_hz / 440)
-                    const normalized_y = 1 - Math.max(0, Math.min(1, (midi - min_midi) / (max_midi - min_midi)))
-                    const y = 14 + normalized_y * (height - 28)
+                // Leading cursor ring & dot
+                ctx.fillStyle = ink_color
+                ctx.globalAlpha = 0.16
+                ctx.beginPath()
+                ctx.arc(last.x, last.y, 8, 0, Math.PI * 2)
+                ctx.fill()
 
-                    ctx.fillStyle = canvas_line_color
-                    ctx.globalAlpha = 1
-                    ctx.beginPath()
-                    ctx.arc(x, y, 3.5, 0, Math.PI * 2)
-                    ctx.fill()
-                }
+                ctx.globalAlpha = 1
+                ctx.beginPath()
+                ctx.arc(last.x, last.y, 3.5, 0, Math.PI * 2)
+                ctx.fill()
             }
 
             ctx.globalAlpha = 1
-
             anim_id = requestAnimationFrame(render)
         }
 
         anim_id = requestAnimationFrame(render)
         return () => {
             cancelAnimationFrame(anim_id)
+            resize_observer?.disconnect()
             dark_mode_media_query.removeEventListener("change", handle_color_scheme_change)
         }
     }, [])
@@ -129,274 +193,152 @@ export function PitchVisualizer() {
         }
     }
 
+    const { letter, octave } = split_note_parts(current_note)
+    const clamped_cents = Math.max(-50, Math.min(50, current_cents))
+    const cents_percent = ((clamped_cents + 50) / 100) * 100
+    const is_in_tune = current_pitch !== null && Math.abs(current_cents) <= 8
+
     return (
-        <div className="flex flex-col gap-3 p-4 bg-ui-fill-subtle border border-ui-border rounded-xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 min-h-12">
-                <div className="flex flex-wrap items-center gap-2">
+        <div className="overflow-hidden rounded-[24px] bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08]">
+            {/* Hero Tuner Readout */}
+            <div className="flex flex-col items-center px-6 pt-7 pb-5">
+                {/* Primary Note Display */}
+                <div className="flex items-baseline justify-center h-18 select-none">
+                    <span
+                        className={`text-[64px] leading-none font-bold tracking-tight tabular-nums transition-opacity duration-150 ${
+                            current_note ? "text-ui-label-strong opacity-100" : "text-ui-label-tertiary opacity-45"
+                        }`}
+                    >
+                        {letter}
+                    </span>
+                    {octave && (
+                        <span className="ml-0.5 text-[28px] leading-none font-semibold text-ui-label-secondary tabular-nums">
+                            {octave}
+                        </span>
+                    )}
+                </div>
+
+                {/* Frequency & Cents Telemetry (fixed geometry, opacity-toggled) */}
+                <div
+                    className={`mt-2 flex items-center justify-center gap-3 h-5 transition-opacity duration-150 ${
+                        current_pitch ? "opacity-100" : "opacity-0"
+                    }`}
+                >
+                    <Text variant="caption" tone="secondary" mono className="w-20 text-right">
+                        {current_pitch ? `${current_pitch.toFixed(1)} Hz` : "0.0 Hz"}
+                    </Text>
+                    <span className="h-3 w-px bg-ui-border" aria-hidden="true" />
+                    <Text
+                        variant="caption"
+                        weight={is_in_tune ? "semibold" : "normal"}
+                        tone={is_in_tune ? "primary" : "secondary"}
+                        mono
+                        className="w-20 text-left"
+                    >
+                        {current_pitch ? `${current_cents > 0 ? `+${current_cents}` : current_cents} cents` : "0 cents"}
+                    </Text>
+                </div>
+
+                {/* iOS Precision Cents Scale */}
+                <div className="relative mt-5 w-full max-w-xs h-7 flex items-center" aria-hidden="true">
+                    <div className="flex w-full items-center justify-between">
+                        {CENTS_TICKS.map((tick) => {
+                            const is_center = tick === 0
+                            const is_major = tick % 5 === 0
+                            return (
+                                <span
+                                    key={tick}
+                                    className={`w-px rounded-full ${
+                                        is_center
+                                            ? "h-5 bg-ui-label-strong opacity-50"
+                                            : is_major
+                                              ? "h-3 bg-ui-label-secondary opacity-35"
+                                              : "h-1.5 bg-ui-label-tertiary opacity-35"
+                                    }`}
+                                />
+                            )
+                        })}
+                    </div>
+
+                    {/* GPU-composited sliding indicator (pure transform, zero layout reflow) */}
+                    <div
+                        className={`pointer-events-none absolute inset-0 transition-opacity duration-150 ${
+                            current_pitch ? "opacity-100" : "opacity-0"
+                        }`}
+                    >
+                        <div
+                            className="absolute inset-0 transition-transform duration-100 ease-out will-change-transform"
+                            style={{
+                                transform: `translate3d(${cents_percent - 50}%, 0, 0)`
+                            }}
+                        >
+                            <span className="absolute left-1/2 top-1/2 h-6 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ui-label-strong" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* High-DPI Pitch Contour Canvas */}
+            <div className="relative w-full h-40 sm:h-44 border-t border-ui-separator bg-black/[0.015] dark:bg-white/[0.02]">
+                <canvas ref={attach_canvas} className="w-full h-full block text-ui-label-strong" />
+                {!is_listening && (
+                    <div className="absolute inset-0 flex items-center justify-center">
+                        <Text variant="caption" tone="tertiary">
+                            Tap Start to track pitch
+                        </Text>
+                    </div>
+                )}
+            </div>
+
+            {/* Transport Controls Bar */}
+            <div className="flex flex-col gap-2.5 px-4 py-3.5 border-t border-ui-separator">
+                <div className="flex items-center gap-2.5">
                     <Button
-                        variant={is_listening ? "primary" : "secondary"}
+                        variant={is_listening ? "secondary" : "primary"}
                         size="auto"
-                        shape="rounded"
+                        shape="pill"
                         onClick={toggle_mic}
-                        className={`px-3 py-1.5 text-sm font-medium ${is_listening ? "border border-transparent" : ""}`}
+                        className="flex-1 h-11 px-5 text-sm font-semibold"
                     >
                         <span className="inline-flex items-center gap-2">
                             {is_listening ? (
                                 <>
-                                    <Mic className="w-4 h-4 animate-pulse" />
-                                    <Text variant="body" weight="medium" tone="inherit">
-                                        Listening
-                                    </Text>
+                                    <span className="size-2 rounded-full bg-ui-label-strong animate-pulse" />
+                                    <Mic className="size-4" />
+                                    <span>Stop</span>
                                 </>
                             ) : (
                                 <>
-                                    <MicOff className="w-4 h-4" />
-                                    <Text variant="body" weight="medium" tone="inherit">
-                                        Enable Mic
-                                    </Text>
+                                    <MicOff className="size-4" />
+                                    <span>Start Mic</span>
                                 </>
                             )}
                         </span>
                     </Button>
 
-                    {audio_input_devices.length > 0 && (
-                        <div className="flex items-center gap-1.5">
-                            <Text variant="overline" weight="normal" tone="tertiary" className="hidden sm:inline">
-                                Mic
-                            </Text>
-                            <Select
-                                aria_label="Select Audio Input Device"
-                                value={selected_device_id ?? undefined}
-                                on_change={(device_id) => void pitch_controller.select_device(device_id)}
-                                placeholder="Select Microphone"
-                                position="bottom-left"
-                                indicator={<ChevronDown width={14} height={14} className="text-ui-label-secondary" />}
-                                selected_indicator={<Check width={14} height={14} />}
-                                trigger_class_name="max-w-40 sm:max-w-56"
-                                menu_class_name="max-w-64 sm:max-w-80"
-                                options={audio_input_devices.map((d) => ({
-                                    value: d.device_id,
-                                    label: d.label
-                                }))}
-                            />
-                        </div>
-                    )}
+                    <Button
+                        variant={is_monitor_enabled ? "primary" : "secondary"}
+                        size="auto"
+                        shape="pill"
+                        onClick={() => void pitch_controller.toggle_monitor()}
+                        aria-label={is_monitor_enabled ? "Disable Ear Return" : "Enable Ear Return"}
+                        className={`h-11 px-4 text-xs font-semibold ${
+                            is_monitor_enabled ? "border border-transparent" : ""
+                        }`}
+                    >
+                        <span className="inline-flex items-center gap-1.5">
+                            <Headphones className="size-4" />
+                            <span>Monitor</span>
+                        </span>
+                    </Button>
+                </div>
 
-                    {error_message && (
+                {error_message && (
+                    <div className="rounded-xl bg-ui-fill-subtle px-3 py-2 text-center">
                         <Text variant="caption" tone="secondary">
                             {error_message}
                         </Text>
-                    )}
-                </div>
-
-                {/* Fixed geometry display container to prevent layout shifts */}
-                <div className="flex items-center gap-3 shrink-0">
-                    <div className="flex flex-col items-end">
-                        <Text variant="overline" weight="normal" tone="tertiary" className="normal-case">
-                            PITCH / NOTE
-                        </Text>
-                        <div className="flex items-baseline gap-2">
-                            {/* Fixed width note display */}
-                            <Text variant="title" mono align="center" className="w-14 text-2xl tracking-wide">
-                                {current_note || "--"}
-                            </Text>
-                            {/* Fixed width frequency display (toggled via opacity, never unmounted) */}
-                            <Text
-                                variant="caption"
-                                tone="secondary"
-                                mono
-                                align="right"
-                                className={`w-16 transition-opacity duration-150 ${
-                                    current_pitch ? "opacity-100" : "opacity-0"
-                                }`}
-                            >
-                                {current_pitch ? `${current_pitch.toFixed(1)} Hz` : "0.0 Hz"}
-                            </Text>
-                        </div>
                     </div>
-
-                    {/* Fixed width cents deviation pill (toggled via opacity, never unmounted) */}
-                    <Badge
-                        tone="subtle"
-                        mono
-                        className={`w-14 justify-center text-xs tabular-nums transition-opacity duration-150 ${
-                            current_pitch ? "opacity-100" : "opacity-0"
-                        }`}
-                    >
-                        {current_pitch ? (current_cents > 0 ? `+${current_cents}c` : `${current_cents}c`) : "--"}
-                    </Badge>
-                </div>
-            </div>
-
-            {/* Audio Monitor & Ear Return Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 rounded-lg bg-ui-fill-subtle border border-ui-separator text-xs">
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant={is_monitor_enabled ? "primary" : "secondary"}
-                        size="xs"
-                        shape="rounded"
-                        onClick={() => void pitch_controller.toggle_monitor()}
-                        className={is_monitor_enabled ? "border border-transparent" : undefined}
-                    >
-                        <span className="inline-flex items-center gap-1.5">
-                            <Headphones className="w-3.5 h-3.5" />
-                            <Text variant="caption" weight="medium" tone="inherit">
-                                {is_monitor_enabled ? "Ear Return On" : "Ear Return Off"}
-                            </Text>
-                        </span>
-                    </Button>
-                    <Text variant="footnote" tone="tertiary" className="hidden sm:inline">
-                        (Use headphones to prevent feedback)
-                    </Text>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                    {/* Channel Mode Selector for Dual-Mono / Stereo / Left / Right */}
-                    <div className="flex items-center gap-1.5">
-                        <Text
-                            variant="overline"
-                            weight="normal"
-                            tone="tertiary"
-                            className="tracking-normal hidden sm:inline"
-                        >
-                            Channel
-                        </Text>
-                        <Select<ChannelMode>
-                            aria_label="Channel Mode"
-                            value={channel_mode}
-                            on_change={(mode) => pitch_controller.set_channel_mode(mode)}
-                            position="bottom-left"
-                            indicator={<ChevronDown width={14} height={14} className="text-ui-label-secondary" />}
-                            selected_indicator={<Check width={14} height={14} />}
-                            trigger_class_name="py-1 text-[11px]"
-                            options={[
-                                { value: "mono", label: "Mono (Both Ears)" },
-                                { value: "left", label: "Left (Mic 1)" },
-                                { value: "right", label: "Right (Mic 2)" },
-                                { value: "stereo", label: "Stereo" }
-                            ]}
-                        />
-                    </div>
-
-                    <div className="flex items-center gap-1.5 text-ui-label-secondary">
-                        {monitor_volume === 0 || !is_monitor_enabled ? (
-                            <VolumeX className="w-3.5 h-3.5" />
-                        ) : (
-                            <Volume className="w-3.5 h-3.5" />
-                        )}
-                        <Text variant="footnote" tone="inherit" mono align="right" className="w-7">
-                            {Math.round(monitor_volume * 100)}%
-                        </Text>
-                    </div>
-                    <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={1}
-                        value={Math.round(monitor_volume * 100)}
-                        onChange={(e) => pitch_controller.set_monitor_volume(Number(e.target.value) / 100)}
-                        className="w-16 sm:w-24 accent-ui-fill-solid h-1 bg-ui-fill-active rounded cursor-pointer"
-                        title="Ear return volume"
-                    />
-                </div>
-
-                <div
-                    className={`flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 ${
-                        is_monitor_enabled ? "opacity-100" : "opacity-40"
-                    }`}
-                >
-                    <div className="flex items-center gap-1.5 text-ui-label-secondary">
-                        <Text variant="footnote" tone="inherit">
-                            Reverb
-                        </Text>
-                        <Text variant="footnote" tone="inherit" mono align="right" className="w-9">
-                            {Math.round(reverb_mix * 100)}%
-                        </Text>
-                        <input
-                            type="range"
-                            min={0}
-                            max={100}
-                            step={1}
-                            value={Math.round(reverb_mix * 100)}
-                            onChange={(e) => pitch_controller.set_reverb_mix(Number(e.target.value) / 100)}
-                            className="w-16 sm:w-24 accent-ui-fill-solid h-1 bg-ui-fill-active rounded cursor-pointer"
-                            title="Reverb"
-                        />
-                    </div>
-                    <div className="flex items-center gap-1.5 text-ui-label-secondary">
-                        <Text variant="footnote" tone="inherit">
-                            Low
-                        </Text>
-                        <Text variant="footnote" tone="inherit" mono align="right" className="w-14">
-                            {eq_low_db > 0 ? `+${eq_low_db}` : eq_low_db} dB
-                        </Text>
-                        <input
-                            type="range"
-                            min={-12}
-                            max={6}
-                            step={1}
-                            value={eq_low_db}
-                            onChange={(e) => pitch_controller.set_eq_gain("low", Number(e.target.value))}
-                            className="w-16 sm:w-24 accent-ui-fill-solid h-1 bg-ui-fill-active rounded cursor-pointer"
-                            title="Low"
-                        />
-                    </div>
-                    <div className="flex items-center gap-1.5 text-ui-label-secondary">
-                        <Text variant="footnote" tone="inherit">
-                            Mid
-                        </Text>
-                        <Text variant="footnote" tone="inherit" mono align="right" className="w-14">
-                            {eq_mid_db > 0 ? `+${eq_mid_db}` : eq_mid_db} dB
-                        </Text>
-                        <input
-                            type="range"
-                            min={-12}
-                            max={12}
-                            step={1}
-                            value={eq_mid_db}
-                            onChange={(e) => pitch_controller.set_eq_gain("mid", Number(e.target.value))}
-                            className="w-16 sm:w-24 accent-ui-fill-solid h-1 bg-ui-fill-active rounded cursor-pointer"
-                            title="Mid"
-                        />
-                    </div>
-                    <div className="flex items-center gap-1.5 text-ui-label-secondary">
-                        <Text variant="footnote" tone="inherit">
-                            High
-                        </Text>
-                        <Text variant="footnote" tone="inherit" mono align="right" className="w-14">
-                            {eq_high_db > 0 ? `+${eq_high_db}` : eq_high_db} dB
-                        </Text>
-                        <input
-                            type="range"
-                            min={-12}
-                            max={12}
-                            step={1}
-                            value={eq_high_db}
-                            onChange={(e) => pitch_controller.set_eq_gain("high", Number(e.target.value))}
-                            className="w-16 sm:w-24 accent-ui-fill-solid h-1 bg-ui-fill-active rounded cursor-pointer"
-                            title="High"
-                        />
-                    </div>
-                </div>
-            </div>
-
-            {/* Pitch Contour Canvas */}
-            <div className="relative w-full h-32 rounded-lg overflow-hidden border border-ui-separator bg-ui-surface-glass">
-                <canvas
-                    ref={attach_canvas}
-                    width={600}
-                    height={128}
-                    className="w-full h-full block text-ui-label-strong"
-                />
-                {!is_listening && (
-                    <Text
-                        as="div"
-                        variant="caption"
-                        tone="tertiary"
-                        className="absolute inset-0 flex items-center justify-center bg-ui-surface-sheet"
-                    >
-                        Enable microphone to capture real-time pitch
-                    </Text>
                 )}
             </div>
         </div>
