@@ -32,7 +32,7 @@ export default function App() {
         <>
             <div
                 {...(show_launch_animation ? { inert: true } : {})}
-                className="min-h-screen bg-[#f5f5f5] text-black dark:bg-black dark:text-white font-sans antialiased"
+                className="min-h-screen bg-ui-fill-subtle text-ui-label-strong font-sans antialiased"
             >
                 <ViewSwitcher<ActiveView>
                     id="main-view-switcher"

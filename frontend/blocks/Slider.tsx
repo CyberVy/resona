@@ -98,7 +98,7 @@ function Slider({
                     aria-hidden="true"
                     className={join_classes(
                         "pointer-events-none absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full",
-                        "bg-ui-switch-thumb border border-black/10 dark:border-white/15",
+                        "bg-ui-label-overlay border border-ui-border",
                         "shadow-[0_1px_4px_rgba(0,0,0,0.22),0_0.5px_1px_rgba(0,0,0,0.12)]",
                         "transition-transform duration-150 ease-out group-active:scale-110"
                     )}

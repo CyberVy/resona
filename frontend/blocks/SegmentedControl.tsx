@@ -69,7 +69,7 @@ function SegmentedControl<T extends string = string>({
                             padding_class,
                             option.disabled ? "opacity-35 cursor-not-allowed" : "cursor-pointer active:scale-[0.97]",
                             is_selected
-                                ? "bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] dark:bg-white/18 dark:text-white dark:shadow-none"
+                                ? "bg-ui-surface-elevated text-ui-label-strong shadow-ui-drop-xs"
                                 : "text-ui-label-secondary hover:text-ui-label"
                         )}
                     >

@@ -199,7 +199,7 @@ export function PitchVisualizer() {
     const is_in_tune = current_pitch !== null && Math.abs(current_cents) <= 8
 
     return (
-        <div className="overflow-hidden rounded-[24px] bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08]">
+        <div className="overflow-hidden rounded-[24px] bg-ui-surface-elevated border border-ui-border">
             {/* Hero Tuner Readout */}
             <div className="flex flex-col items-center px-6 pt-7 pb-5">
                 {/* Primary Note Display */}
@@ -279,7 +279,7 @@ export function PitchVisualizer() {
             </div>
 
             {/* High-DPI Pitch Contour Canvas */}
-            <div className="relative w-full h-40 sm:h-44 border-t border-ui-separator bg-black/[0.015] dark:bg-white/[0.02]">
+            <div className="relative w-full h-40 sm:h-44 border-t border-ui-separator bg-ui-fill-subtle">
                 <canvas ref={attach_canvas} className="w-full h-full block text-ui-label-strong" />
                 {!is_listening && (
                     <div className="absolute inset-0 flex items-center justify-center">

@@ -35,8 +35,7 @@ import { Slider } from "./Slider"
 
 const AUDIO_FILE_ACCEPT = ".mp3,.wav,.m4a,.aac,.aiff"
 const SKIP_SECONDS = 10
-const INSET_LIST_SURFACE =
-    "min-w-0 rounded-[20px] bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08]"
+const INSET_LIST_SURFACE = "min-w-0 rounded-[20px] bg-ui-surface-elevated border border-ui-border"
 
 function format_seconds(secs: number): string {
     if (isNaN(secs) || secs < 0) return "0:00"
@@ -56,7 +55,7 @@ function AudioMixerModalButton() {
                 shape="pill"
                 aria-label="Audio Mixer"
                 onClick={() => set_is_open(true)}
-                className="size-9 bg-white dark:bg-[#1a1a1a] border-black/[0.08] dark:border-white/[0.1]"
+                className="size-9 bg-ui-surface-elevated border-ui-border"
             >
                 <SlidersHorizontal className="size-4" />
             </Button>
@@ -81,7 +80,7 @@ function AudioMixerModalButton() {
                         <X className="size-4" />
                     </Button>
                 </div>
-                <div className="overflow-y-auto bg-[#f5f5f5] dark:bg-[#111111] p-4 sm:p-5 no-scrollbar">
+                <div className="overflow-y-auto bg-ui-fill-subtle p-4 sm:p-5 no-scrollbar">
                     <AudioMixerControls />
                 </div>
             </Modal>
@@ -96,7 +95,7 @@ export function NowPlayingHeader() {
     return (
         <header className="flex items-center justify-between gap-3 py-1">
             <div className="flex items-center gap-3 min-w-0">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08] text-ui-label-secondary">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-ui-surface-elevated border border-ui-border text-ui-label-secondary">
                     <Music className="size-5" />
                 </div>
                 <div className="min-w-0">
@@ -111,7 +110,7 @@ export function NowPlayingHeader() {
 
             <div className="flex shrink-0 items-center gap-2">
                 {is_listening && (
-                    <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-[#1a1a1a] border border-black/[0.08] dark:border-white/[0.1] px-2.5 py-1.5">
+                    <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-ui-surface-elevated border border-ui-border px-2.5 py-1.5">
                         <span className="size-1.5 rounded-full bg-ui-label-strong animate-pulse" />
                         <Text variant="caption" weight="semibold" mono className="min-w-7 text-center">
                             {current_note || "—"}
@@ -133,7 +132,7 @@ export function NowPlayingHeader() {
                     aria-label="Change Track"
                     title="Change Track"
                     onClick={() => karaoke_controller.unload_song()}
-                    className="size-9 bg-white dark:bg-[#1a1a1a] border-black/[0.08] dark:border-white/[0.1]"
+                    className="size-9 bg-ui-surface-elevated border-ui-border"
                 >
                     <ListMusic className="size-4" />
                 </Button>
@@ -164,7 +163,7 @@ export function SingTransportDeck() {
     }
 
     return (
-        <div className="rounded-[24px] bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 flex flex-col gap-3.5">
+        <div className="rounded-[24px] bg-ui-surface-elevated border border-ui-border p-4 sm:p-5 flex flex-col gap-3.5">
             {/* Scrubber & Time Labels */}
             <div className="flex flex-col gap-0.5">
                 <Slider
@@ -287,7 +286,7 @@ export function SingTransportDeck() {
                         onClick={() => karaoke_controller.reset_pitch_shift()}
                         className={`h-7 min-w-18 px-2.5 rounded-[9px] text-xs font-medium transition-colors ${
                             is_key_shifted
-                                ? "bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] dark:bg-white/18 dark:text-white dark:shadow-none"
+                                ? "bg-ui-surface-elevated text-ui-label-strong shadow-ui-drop-xs"
                                 : "text-ui-label-secondary cursor-default active:scale-100"
                         }`}
                     >
@@ -355,7 +354,7 @@ export function SongSearchAndControls() {
             </header>
 
             {is_loading ? (
-                <div className="rounded-[24px] bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08]">
+                <div className="rounded-[24px] bg-ui-surface-elevated border border-ui-border">
                     <EmptyState
                         size="inline"
                         icon={<LoaderCircle className="size-5 animate-spin" />}

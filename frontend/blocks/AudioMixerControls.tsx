@@ -12,8 +12,7 @@ const CHANNEL_OPTIONS = [
     { value: "stereo", label: "Stereo" }
 ] as const
 
-const INSET_LIST_SURFACE =
-    "min-w-0 rounded-[20px] bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08]"
+const INSET_LIST_SURFACE = "min-w-0 rounded-[20px] bg-ui-surface-elevated border border-ui-border"
 
 function format_db(db: number): string {
     return `${db > 0 ? `+${db}` : db} dB`
