@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Headphones, Mic, Volume2, VolumeX } from "lucide-react"
-import { SectionHeader, Select, Switch, Text } from "@/components"
+import { List, SectionHeader, Select, Switch, Text } from "@/components"
 import { pitch_controller, usePitchState } from "@/core/controllers"
 import type { ChannelMode } from "@/core/controllers"
 import { SegmentedControl } from "./SegmentedControl"
@@ -11,6 +11,9 @@ const CHANNEL_OPTIONS = [
     { value: "right", label: "Right" },
     { value: "stereo", label: "Stereo" }
 ] as const
+
+const INSET_LIST_SURFACE =
+    "min-w-0 rounded-[20px] bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08]"
 
 function format_db(db: number): string {
     return `${db > 0 ? `+${db}` : db} dB`
@@ -42,9 +45,9 @@ export function AudioMixerControls() {
             {/* Input & Monitoring — iOS Inset Grouped Section */}
             <section className="flex flex-col gap-2">
                 <SectionHeader title="Input & Monitor" className="px-4" />
-                <div className="overflow-hidden rounded-[20px] bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08]">
+                <List surface_class_name={INSET_LIST_SURFACE}>
                     {audio_input_devices.length > 0 && (
-                        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-ui-separator">
+                        <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
                             <div className="flex items-center gap-3 min-w-0">
                                 <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-ui-fill-subtle text-ui-label">
                                     <Mic className="size-3.5" />
@@ -71,7 +74,7 @@ export function AudioMixerControls() {
                         </div>
                     )}
 
-                    <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-ui-separator">
+                    <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
                         <div className="flex items-center gap-3 min-w-0">
                             <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-ui-fill-subtle text-ui-label">
                                 <Headphones className="size-3.5" />
@@ -86,7 +89,7 @@ export function AudioMixerControls() {
                         />
                     </div>
 
-                    <div className="flex flex-col gap-2.5 px-4 py-3 border-b border-ui-separator">
+                    <div className="flex min-w-0 flex-col gap-2.5 px-4 py-3">
                         <div className="flex items-center justify-between gap-3">
                             <Text variant="body" weight="medium">
                                 Channel
@@ -100,36 +103,38 @@ export function AudioMixerControls() {
                         </div>
                     </div>
 
-                    <div
-                        className={`flex flex-col gap-1 px-4 py-3 transition-opacity duration-200 ${
-                            is_monitor_enabled ? "opacity-100" : "opacity-40"
-                        }`}
-                    >
-                        <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-2 text-ui-label">
-                                {monitor_volume === 0 || !is_monitor_enabled ? (
-                                    <VolumeX className="size-3.5 text-ui-label-secondary" />
-                                ) : (
-                                    <Volume2 className="size-3.5 text-ui-label-secondary" />
-                                )}
-                                <Text variant="body" weight="medium">
-                                    Monitor Level
+                    <div className="min-w-0 px-4 py-3">
+                        <div
+                            className={`flex flex-col gap-1 transition-opacity duration-200 ${
+                                is_monitor_enabled ? "opacity-100" : "opacity-40"
+                            }`}
+                        >
+                            <div className="flex items-center justify-between">
+                                <span className="inline-flex items-center gap-2 text-ui-label">
+                                    {monitor_volume === 0 || !is_monitor_enabled ? (
+                                        <VolumeX className="size-3.5 text-ui-label-secondary" />
+                                    ) : (
+                                        <Volume2 className="size-3.5 text-ui-label-secondary" />
+                                    )}
+                                    <Text variant="body" weight="medium">
+                                        Monitor Level
+                                    </Text>
+                                </span>
+                                <Text variant="caption" tone="secondary" mono>
+                                    {Math.round(monitor_volume * 100)}%
                                 </Text>
-                            </span>
-                            <Text variant="caption" tone="secondary" mono>
-                                {Math.round(monitor_volume * 100)}%
-                            </Text>
+                            </div>
+                            <Slider
+                                aria_label="Monitor Level"
+                                min={0}
+                                max={100}
+                                step={1}
+                                value={Math.round(monitor_volume * 100)}
+                                on_change={(val) => pitch_controller.set_monitor_volume(val / 100)}
+                            />
                         </div>
-                        <Slider
-                            aria_label="Monitor Level"
-                            min={0}
-                            max={100}
-                            step={1}
-                            value={Math.round(monitor_volume * 100)}
-                            on_change={(val) => pitch_controller.set_monitor_volume(val / 100)}
-                        />
                     </div>
-                </div>
+                </List>
             </section>
 
             {/* Vocal Effects — iOS Inset Grouped Section */}
@@ -140,12 +145,12 @@ export function AudioMixerControls() {
                     on_action={has_eq_changes ? reset_eq : undefined}
                     className="px-4"
                 />
-                <div
-                    className={`overflow-hidden rounded-[20px] bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08] transition-opacity duration-200 ${
+                <List
+                    surface_class_name={`${INSET_LIST_SURFACE} transition-opacity duration-200 ${
                         is_monitor_enabled ? "opacity-100" : "opacity-45"
                     }`}
                 >
-                    <div className="flex flex-col gap-1 px-4 py-3 border-b border-ui-separator">
+                    <div className="flex min-w-0 flex-col gap-1 px-4 py-3">
                         <div className="flex items-center justify-between">
                             <Text variant="body" weight="medium">
                                 Reverb
@@ -164,7 +169,7 @@ export function AudioMixerControls() {
                         />
                     </div>
 
-                    <div className="flex flex-col gap-1 px-4 py-3 border-b border-ui-separator">
+                    <div className="flex min-w-0 flex-col gap-1 px-4 py-3">
                         <div className="flex items-center justify-between">
                             <Text variant="body" weight="medium">
                                 Low
@@ -184,7 +189,7 @@ export function AudioMixerControls() {
                         />
                     </div>
 
-                    <div className="flex flex-col gap-1 px-4 py-3 border-b border-ui-separator">
+                    <div className="flex min-w-0 flex-col gap-1 px-4 py-3">
                         <div className="flex items-center justify-between">
                             <Text variant="body" weight="medium">
                                 Mid
@@ -204,7 +209,7 @@ export function AudioMixerControls() {
                         />
                     </div>
 
-                    <div className="flex flex-col gap-1 px-4 py-3">
+                    <div className="flex min-w-0 flex-col gap-1 px-4 py-3">
                         <div className="flex items-center justify-between">
                             <Text variant="body" weight="medium">
                                 High
@@ -223,7 +228,7 @@ export function AudioMixerControls() {
                             on_change={(val) => pitch_controller.set_eq_gain("high", val)}
                         />
                     </div>
-                </div>
+                </List>
             </section>
         </div>
     )

@@ -18,7 +18,7 @@ import {
     X
 } from "lucide-react"
 import { useRef, useState } from "react"
-import { Button, EmptyState, Modal, SectionHeader, Text } from "@/components"
+import { Button, EmptyState, List, Modal, SectionHeader, Text } from "@/components"
 import {
     DEMO_SONGS,
     karaoke_controller,
@@ -35,6 +35,8 @@ import { Slider } from "./Slider"
 
 const AUDIO_FILE_ACCEPT = ".mp3,.wav,.m4a,.aac,.aiff"
 const SKIP_SECONDS = 10
+const INSET_LIST_SURFACE =
+    "min-w-0 rounded-[20px] bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08]"
 
 function format_seconds(secs: number): string {
     if (isNaN(secs) || secs < 0) return "0:00"
@@ -375,15 +377,13 @@ export function SongSearchAndControls() {
                     {/* Demo Tracks — Apple Music Inset Grouped List */}
                     <section className="flex flex-col gap-2">
                         <SectionHeader title="Demo" count={DEMO_SONGS.length} className="px-4" />
-                        <div className="overflow-hidden rounded-[20px] bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08]">
-                            {DEMO_SONGS.map((song, idx) => (
+                        <List surface_class_name={INSET_LIST_SURFACE}>
+                            {DEMO_SONGS.map((song) => (
                                 <button
                                     key={song.video_id}
                                     type="button"
                                     onClick={() => void handle_load_demo(song.video_id)}
-                                    className={`group flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-ui-fill-faint active:bg-ui-fill-subtle cursor-pointer ${
-                                        idx < DEMO_SONGS.length - 1 ? "border-b border-ui-separator" : ""
-                                    }`}
+                                    className="group flex min-w-0 w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-ui-fill-faint active:bg-ui-fill-subtle cursor-pointer"
                                 >
                                     <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-ui-fill-subtle border border-ui-separator text-ui-label-secondary transition-colors group-hover:text-ui-label-strong">
                                         <Music className="size-5" />
@@ -412,15 +412,15 @@ export function SongSearchAndControls() {
                                     </span>
                                 </button>
                             ))}
-                        </div>
+                        </List>
                     </section>
 
                     {/* Local Files — iOS Settings Inset Grouped Picker */}
                     <section className="flex flex-col gap-2">
                         <SectionHeader title="Local Files" className="px-4" />
-                        <div className="overflow-hidden rounded-[20px] bg-white dark:bg-[#1a1a1a] border border-black/[0.06] dark:border-white/[0.08]">
+                        <List surface_class_name={INSET_LIST_SURFACE}>
                             {/* Instrumental */}
-                            <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-ui-separator">
+                            <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
                                 <input
                                     ref={inst_input_ref}
                                     type="file"
@@ -471,7 +471,7 @@ export function SongSearchAndControls() {
                             </div>
 
                             {/* Vocals */}
-                            <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-ui-separator">
+                            <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
                                 <input
                                     ref={vocal_input_ref}
                                     type="file"
@@ -522,7 +522,7 @@ export function SongSearchAndControls() {
                             </div>
 
                             {/* Lyrics */}
-                            <div className="flex items-center justify-between gap-3 px-4 py-3">
+                            <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
                                 <input
                                     ref={lyrics_input_ref}
                                     type="file"
@@ -571,7 +571,7 @@ export function SongSearchAndControls() {
                                     </button>
                                 )}
                             </div>
-                        </div>
+                        </List>
 
                         <Button
                             variant="primary"
