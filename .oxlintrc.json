@@ -28,6 +28,7 @@
     "local/no-sync-set-state-in-effect": "warn",
     "local/no-effects-in-blocks": "warn",
     "local/no-raw-colors": "warn",
+    "local/no-wildcard-exports": "warn",
     "react-hooks/rules-of-hooks": "error"
   }
 }

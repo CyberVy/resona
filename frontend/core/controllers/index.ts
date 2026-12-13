@@ -2,8 +2,24 @@ import { useSyncExternalStore } from "react"
 import { pitch_controller, type PitchSnapshot } from "./pitch.controller"
 import { karaoke_controller, type KaraokeSnapshot } from "./karaoke.controller"
 
-export * from "./pitch.controller"
-export * from "./karaoke.controller"
+export { PitchController, pitch_controller } from "./pitch.controller"
+export type { PitchPoint, AudioInputDevice, ChannelMode, EqBand, PitchSnapshot } from "./pitch.controller"
+
+export {
+    DEMO_SONGS,
+    MAX_PITCH_SHIFT_SEMITONES,
+    MIN_PITCH_SHIFT_SEMITONES,
+    KaraokeController,
+    karaoke_controller
+} from "./karaoke.controller"
+export type {
+    LyricLine,
+    DemoSongInfo,
+    TrackMode,
+    SongMetadata,
+    KaraokeSnapshot,
+    LoadLocalSongOptions
+} from "./karaoke.controller"
 
 export function usePitchState(): PitchSnapshot {
     return useSyncExternalStore(
