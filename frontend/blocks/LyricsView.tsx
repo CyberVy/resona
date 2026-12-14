@@ -131,14 +131,14 @@ export function LyricsView() {
 
     if (status !== "ready") {
         return (
-            <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-32">
+            <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-[calc(1.25rem+var(--ui-top-clearance))] sm:pt-[calc(2rem+var(--ui-top-clearance))] pb-32">
                 <SongSearchAndControls />
             </div>
         )
     }
 
     return (
-        <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-28 min-h-[calc(100vh-env(safe-area-inset-top))] flex flex-col justify-between gap-4">
+        <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-[calc(1rem+var(--ui-top-clearance))] sm:pt-[calc(1.5rem+var(--ui-top-clearance))] pb-28 min-h-[calc(100vh-var(--ui-safe-top))] flex flex-col justify-between gap-4">
             <NowPlayingHeader />
             <LyricsList />
             <SingTransportDeck />

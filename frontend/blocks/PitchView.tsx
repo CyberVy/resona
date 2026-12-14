@@ -7,7 +7,7 @@ export function PitchView() {
     const { is_listening } = usePitchState()
 
     return (
-        <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-32 flex flex-col gap-6">
+        <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-[calc(1.25rem+var(--ui-top-clearance))] sm:pt-[calc(2rem+var(--ui-top-clearance))] pb-32 flex flex-col gap-6">
             {/* iOS Large Navigation Header */}
             <header className="flex items-center justify-between px-1">
                 <Text as="h1" variant="title" weight="bold" className="text-[32px] leading-tight tracking-tight">
