@@ -40,7 +40,7 @@
         "oxlint": "^1.81.0",
         "tailwindcss": "^4",
         "tsx": "^4.23.0",
-        "typescript": "^7.0.2",
+        "typescript": "^7.1.2",
         "vite": "^8.4.4"
     },
     "title": "Resona"
