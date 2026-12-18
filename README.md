@@ -44,31 +44,14 @@ npm run tauri ios build
 
 ## Scripts
 
-| Command | Description |
-| :-- | :-- |
-| `npm run dev` | Start the Vite dev server (with Service Worker and debug bridge). |
-| `npm run build` | Build the static bundle and the minified Service Worker. |
-| `npm run lint` | Run Oxlint. |
-| `npm run format` | Format sources with Oxfmt. |
-| `npm run typecheck` | Type-check the core and frontend projects. |
-| `npm run check` | Run lint and typecheck together. |
-| `npm run tauri <cmd>` | Run Tauri CLI commands. |
-
-## Project Structure
-
-- `core/`: runtime-agnostic domain logic (lyrics parser, pitch extractor), exposed via `@core/*`.
-- `frontend/`: browser/WebView workspace (`@/` maps here).
-    - `app/`: HTML shell, entry point, root component, global styles.
-    - `blocks/`: app-specific UI blocks (lyrics, pitch view, search and controls).
-    - `components/`: reusable UI primitives.
-    - `core/controllers/`: karaoke and pitch state controllers.
-    - `infra/`: platform adapters, IPC clients, storage and utilities.
-    - `inject/`: scripts injected into external WebViews.
-    - `sw/`: Service Worker source.
-- `src-tauri/`: Rust backend and native configuration.
-- `public/`: static assets, icons, manifest and bundled songs.
-- `cli/`: debug bridge and local tooling.
-- `scripts/`: platform helper scripts (icons, iOS signing, Swift setup).
+```bash
+npm run dev        # Start the dev server
+npm run build      # Build for production
+npm run lint       # Run Oxlint
+npm run format     # Format sources with Oxfmt
+npm run typecheck  # Type-check core and frontend
+npm run check      # Lint and typecheck
+```
 
 See [AGENTS.md](AGENTS.md) for architecture and coding conventions.
 
