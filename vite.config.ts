@@ -1,5 +1,7 @@
 import { defineConfig, type Plugin } from "vite"
 import react from "@vitejs/plugin-react"
+import { createHash } from "node:crypto"
+import fs from "node:fs/promises"
 import path from "node:path"
 import esbuild, { type BuildContext } from "esbuild"
 import { debug_bridge_plugin } from "./cli/debug/plugin.ts"
@@ -141,12 +143,84 @@ function inject_plugin(): Plugin {
     }
 }
 
+function get_relative_links_from_html_string(html: string): string[] {
+    let matches = [...html.matchAll(/"(\/(?!>).+?)"/g)].map((match) => match[1])
+    matches = matches.map((value) => (value.endsWith("\\") ? value.slice(0, -1) : value))
+    return [...new Set(matches)]
+}
+
+async function collect_relative_files(base_dir: string, prefix: string): Promise<string[]> {
+    let entries
+    try {
+        entries = await fs.readdir(base_dir, { withFileTypes: true })
+    } catch {
+        return []
+    }
+
+    const files: string[] = []
+    for (const entry of entries) {
+        if (entry.name.startsWith(".")) continue
+        const full_path = path.join(base_dir, entry.name)
+        const rel_path = `${prefix}/${entry.name}`
+        if (entry.isDirectory()) {
+            files.push(...(await collect_relative_files(full_path, rel_path)))
+        } else if (entry.isFile() && !entry.name.endsWith(".map")) {
+            files.push(rel_path)
+        }
+    }
+    return files
+}
+
+function hash_buffer(content: Buffer): string {
+    return createHash("sha256").update(content).digest("hex").slice(0, 8)
+}
+
+function asset_manifest_plugin(): Plugin {
+    const out_dir = path.resolve(import.meta.dirname, "dist")
+
+    return {
+        name: "asset-manifest-plugin",
+        async closeBundle() {
+            const index_html_buffer = await fs.readFile(path.join(out_dir, "index.html"))
+            const html_links = get_relative_links_from_html_string(index_html_buffer.toString("utf8"))
+            const built_assets = await collect_relative_files(path.join(out_dir, "assets"), "/assets")
+
+            const asset_paths = [...new Set([...html_links, ...built_assets])]
+                .filter((link) => link !== "/" && link !== "/sw.js" && link !== "/asset-manifest.json")
+                .sort()
+
+            const manifest: Record<string, string> = {
+                "/": hash_buffer(index_html_buffer)
+            }
+
+            await Promise.all(
+                asset_paths.map(async (asset_path) => {
+                    const content = await fs.readFile(path.join(out_dir, asset_path.slice(1)))
+                    manifest[asset_path] = hash_buffer(content)
+                })
+            )
+
+            const sorted_manifest = Object.fromEntries(
+                Object.keys(manifest)
+                    .sort((a, b) => (a === "/" ? -1 : b === "/" ? 1 : a.localeCompare(b)))
+                    .map((key) => [key, manifest[key]])
+            )
+
+            await fs.writeFile(
+                path.join(out_dir, "asset-manifest.json"),
+                `${JSON.stringify(sorted_manifest, null, 2)}\n`
+            )
+        }
+    }
+}
+
 export default defineConfig({
     root: path.resolve(import.meta.dirname, "frontend/app"),
     publicDir: path.resolve(import.meta.dirname, "public"),
     plugins: [
         debug_bridge_plugin(),
         service_worker_plugin(),
+        asset_manifest_plugin(),
         inject_plugin(),
         react({
             compiler: true
