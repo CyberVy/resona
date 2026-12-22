@@ -29,7 +29,7 @@ function clamp_ratio(value: number, min: number, max: number): number {
 /**
  * Tactile iOS-style slider built over a native range input for full keyboard,
  * touch, and accessibility support. Stops touch propagation so horizontal drags
- * inside a swipeable ViewSwitcher never trigger view transitions.
+ * inside a swipeable ScreenSwitcher never trigger screen transitions.
  */
 function Slider({
     value,
