@@ -1,9 +1,9 @@
 import { Text } from "@/components"
 import { usePitchState } from "@/core/controllers"
-import { AudioMixerControls } from "./AudioMixerControls"
+import { AudioMixerControls } from "../shared"
 import { PitchVisualizer } from "./PitchVisualizer"
 
-export function PitchView() {
+export function PitchScreen() {
     const { is_listening } = usePitchState()
 
     return (

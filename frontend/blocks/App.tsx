@@ -4,8 +4,8 @@ import { Music, Mic } from "lucide-react"
 import { ViewSwitcher } from "@/components"
 import type { View } from "@/components"
 import { LaunchAnimation } from "./LaunchAnimation"
-import { PitchView } from "./PitchView"
-import { LyricsView } from "./LyricsView"
+import { PitchScreen } from "./pitch"
+import { SingScreen } from "./sing"
 
 type ActiveView = "pitch" | "sing"
 
@@ -18,7 +18,7 @@ export function App() {
             icon: <Mic className="size-5" />,
             native_icon: "mic.fill",
             label: "Pitch",
-            content: <PitchView />,
+            content: <PitchScreen />,
             keep_alive: true
         },
         {
@@ -26,7 +26,7 @@ export function App() {
             icon: <Music className="size-5" />,
             native_icon: "music.note",
             label: "Sing",
-            content: <LyricsView />,
+            content: <SingScreen />,
             keep_alive: true
         }
     ]

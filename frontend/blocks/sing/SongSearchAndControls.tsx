@@ -29,9 +29,7 @@ import {
     usePitchState
 } from "@/core/controllers"
 import type { TrackMode } from "@/core/controllers"
-import { AudioMixerControls } from "./AudioMixerControls"
-import { SegmentedControl } from "./SegmentedControl"
-import { Slider } from "./Slider"
+import { AudioMixerControls, SegmentedControl, Slider } from "../shared"
 
 const AUDIO_FILE_ACCEPT = ".mp3,.wav,.m4a,.aac,.aiff"
 const SKIP_SECONDS = 10

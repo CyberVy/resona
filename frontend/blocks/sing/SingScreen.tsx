@@ -126,7 +126,7 @@ function get_lyrics_batch_id(lyrics: object): number {
     return batch_id
 }
 
-export function LyricsView() {
+export function SingScreen() {
     const { status } = useKaraokeState()
 
     if (status !== "ready") {
@@ -145,6 +145,3 @@ export function LyricsView() {
         </div>
     )
 }
-
-export const SingView = LyricsView
-export const KaraokeView = LyricsView

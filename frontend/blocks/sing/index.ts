@@ -1,0 +1,1 @@
+export { SingScreen } from "./SingScreen"
