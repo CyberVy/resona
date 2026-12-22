@@ -1,6 +1,5 @@
 import { createRoot } from "react-dom/client"
-import "./globals.css"
-import App from "./App"
+import { App } from "@/blocks"
 import { consola } from "consola"
 import { is_in_native } from "@/infra/device"
 import { register_runtime_inject_script } from "@/infra/runtime_inject"

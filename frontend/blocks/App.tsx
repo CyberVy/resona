@@ -1,12 +1,15 @@
+import "./globals.css"
 import { useState } from "react"
 import { Music, Mic } from "lucide-react"
 import { ViewSwitcher } from "@/components"
 import type { View } from "@/components"
-import { LaunchAnimation, PitchView, LyricsView } from "@/blocks"
+import { LaunchAnimation } from "./LaunchAnimation"
+import { PitchView } from "./PitchView"
+import { LyricsView } from "./LyricsView"
 
 type ActiveView = "pitch" | "sing"
 
-export default function App() {
+export function App() {
     const [show_launch_animation, set_show_launch_animation] = useState(true)
 
     const views: View<ActiveView>[] = [
