@@ -22,17 +22,9 @@ export type {
 } from "./karaoke.controller"
 
 export function usePitchState(): PitchSnapshot {
-    return useSyncExternalStore(
-        pitch_controller.subscribe,
-        pitch_controller.get_snapshot,
-        pitch_controller.get_snapshot
-    )
+    return useSyncExternalStore(pitch_controller.subscribe, pitch_controller.get_snapshot)
 }
 
 export function useKaraokeState(): KaraokeSnapshot {
-    return useSyncExternalStore(
-        karaoke_controller.subscribe,
-        karaoke_controller.get_snapshot,
-        karaoke_controller.get_snapshot
-    )
+    return useSyncExternalStore(karaoke_controller.subscribe, karaoke_controller.get_snapshot)
 }
