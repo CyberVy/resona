@@ -18,7 +18,7 @@ import {
     X
 } from "lucide-react"
 import { useRef, useState } from "react"
-import { Button, EmptyState, List, Modal, SectionHeader, Text } from "@/components"
+import { Button, button_effects, EmptyState, List, Modal, SectionHeader, Text } from "@/components"
 import {
     DEMO_SONGS,
     karaoke_controller,
@@ -51,6 +51,7 @@ function AudioMixerModalButton() {
                 variant="secondary"
                 size="icon"
                 shape="pill"
+                motion="glass"
                 aria-label="Audio Mixer"
                 onClick={() => set_is_open(true)}
                 className="size-9 bg-ui-surface-elevated border-ui-border"
@@ -127,6 +128,7 @@ export function NowPlayingHeader() {
                     variant="secondary"
                     size="icon"
                     shape="pill"
+                    motion="glass"
                     aria-label="Change Track"
                     title="Change Track"
                     onClick={() => karaoke_controller.unload_song()}
@@ -189,6 +191,8 @@ export function SingTransportDeck() {
                     variant="ghost"
                     size="auto"
                     shape="pill"
+                    motion="rubber"
+                    click_effect={button_effects.spin(-360)}
                     aria-label="Back 10 seconds"
                     onClick={() => handle_skip(-SKIP_SECONDS)}
                     className="size-10 text-ui-label"
@@ -200,6 +204,8 @@ export function SingTransportDeck() {
                     variant="primary"
                     size="auto"
                     shape="pill"
+                    motion="rubber"
+                    click_effect={button_effects.bounce(1, 1.15)}
                     aria-label={is_playing ? "Pause" : "Play"}
                     onClick={() => karaoke_controller.toggle_play()}
                     className="size-13"
@@ -215,6 +221,8 @@ export function SingTransportDeck() {
                     variant="ghost"
                     size="auto"
                     shape="pill"
+                    motion="rubber"
+                    click_effect={button_effects.spin(360)}
                     aria-label="Forward 10 seconds"
                     onClick={() => handle_skip(SKIP_SECONDS)}
                     className="size-10 text-ui-label"
@@ -241,6 +249,7 @@ export function SingTransportDeck() {
                     variant={is_monitor_enabled ? "primary" : "secondary"}
                     size="auto"
                     shape="pill"
+                    motion="glass"
                     aria-label={is_monitor_enabled ? "Disable Ear Return" : "Enable Ear Return"}
                     title="Ear Return"
                     onClick={() => void pitch_controller.toggle_monitor()}
@@ -266,6 +275,8 @@ export function SingTransportDeck() {
                         variant="ghost"
                         size="auto"
                         shape="rounded"
+                        motion="rubber"
+                        click_effect={button_effects.nudge(-3, 0)}
                         aria-label="Transpose down one semitone"
                         disabled={pitch_shift_semitones <= MIN_PITCH_SHIFT_SEMITONES}
                         onClick={() => karaoke_controller.step_pitch_shift(-1)}
@@ -285,7 +296,7 @@ export function SingTransportDeck() {
                         className={`h-7 min-w-18 px-2.5 rounded-[9px] text-xs font-medium transition-colors ${
                             is_key_shifted
                                 ? "bg-ui-surface-elevated text-ui-label-strong shadow-ui-drop-xs"
-                                : "text-ui-label-secondary cursor-default active:scale-100"
+                                : "text-ui-label-secondary cursor-default"
                         }`}
                     >
                         <Text variant="caption" weight={is_key_shifted ? "semibold" : "medium"} tone="inherit" mono>
@@ -297,6 +308,8 @@ export function SingTransportDeck() {
                         variant="ghost"
                         size="auto"
                         shape="rounded"
+                        motion="rubber"
+                        click_effect={button_effects.nudge(3, 0)}
                         aria-label="Transpose up one semitone"
                         disabled={pitch_shift_semitones >= MAX_PITCH_SHIFT_SEMITONES}
                         onClick={() => karaoke_controller.step_pitch_shift(1)}

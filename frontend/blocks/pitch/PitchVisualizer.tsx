@@ -297,6 +297,7 @@ export function PitchVisualizer() {
                         variant={is_listening ? "secondary" : "primary"}
                         size="auto"
                         shape="pill"
+                        motion="rubber"
                         onClick={toggle_mic}
                         className="flex-1 h-11 px-5 text-sm font-semibold"
                     >
@@ -320,6 +321,7 @@ export function PitchVisualizer() {
                         variant={is_monitor_enabled ? "primary" : "secondary"}
                         size="auto"
                         shape="pill"
+                        motion="glass"
                         onClick={() => void pitch_controller.toggle_monitor()}
                         aria-label={is_monitor_enabled ? "Disable Ear Return" : "Enable Ear Return"}
                         className={`h-11 px-4 text-xs font-semibold ${
